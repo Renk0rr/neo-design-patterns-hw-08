@@ -1,5 +1,6 @@
 import { DocNode } from "../interfaces/DocNode";
 import { DocRenderer } from "../interfaces/DocRenderer";
+import { RenderEventPublisher } from "../RenderEventPublisher";
 
 export class Paragraph implements DocNode {
   constructor(
@@ -8,6 +9,13 @@ export class Paragraph implements DocNode {
   ) {}
 
   render(): string {
-    return this.renderer.renderParagraph(this.text);
+    const start = Date.now();
+    const result = this.renderer.renderParagraph(this.text);
+    RenderEventPublisher.notify({
+      type: "Paragraph",
+      content: this.text,
+      renderTime: Date.now() - start,
+    });
+    return result;
   }
 }

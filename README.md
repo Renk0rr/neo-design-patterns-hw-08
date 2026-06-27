@@ -1,30 +1,36 @@
-# neo-design-patterns-hw-7
+# neo-design-patterns-hw-08
 
-Було реалізовано систему генерації документів із підтримкою форматів Markdown, HTML та Plain Text.
-Демонструє патерни Composite та Bridge.
+Було додано реактивний шар на основі патерну Observer для відстеження процесу рендерингу.
 
 1. Структура проекту:
    src/
-   ├── interfaces/ # Інтерфейси
-   │ ├── DocNode.ts # Базовий інтерфейс для всіх елементів документа
-   │ └── DocRenderer.ts # Інтерфейс для рендерерів
-   ├── renderers/ # Реалізації рендерерів
-   │ ├── BaseRenderer.ts # Базовий клас для рендерерів
-   │ ├── HTMLRenderer.ts # HTML формат
-   │ ├── MarkdownRenderer.ts # Markdown формат
-   │ └── PlainTextRenderer.ts # Простий текст
-   ├── nodes/ # Елементи документа
-   │ ├── List.ts # Список
-   │ ├── Paragraph.ts # Параграф
-   │ └── Section.ts # Секція (Composite)
-   ├── factories/ # Фабрики
-   │ └── RendererFactory.ts # Фабрика для створення рендерерів
-   └── main.ts # Точка входу
+   ├── interfaces/
+   │ ├── DocNode.ts  
+   │ ├── DocRenderer.ts  
+   │ ├── RenderContext.ts  
+   │ └── RenderEventSubscriber.ts
+   ├── renderers/
+   │ ├── BaseRenderer.ts
+   │ ├── HTMLRenderer.ts
+   │ ├── MarkdownRenderer.ts
+   │ └── PlainTextRenderer.ts
+   ├── nodes/
+   │ ├── Paragraph.ts  
+   │ ├── List.ts  
+   │ └── Section.ts  
+   ├── factories/
+   │ └── RendererFactory.ts
+   ├── subscribers/
+   │ ├── RenderLoggerSubscriber.ts  
+   │ ├── SummaryCollector.ts
+   │ └── PerformanceSubscriber.ts
+   ├── RenderEventPublisher.ts
+   └── main.ts
 
-2. Встановлення
+2. Встановлення:
    npm install
 
-3. Запуск
+3. Вивід у консоль
    npx ts-node src/main.ts markdown
    npx ts-node src/main.ts html
    npx ts-node src/main.ts plain
@@ -34,8 +40,50 @@
    npx ts-node src/main.ts html output.html
    npx ts-node src/main.ts plain output.txt
 
-5. Структурні патерни
-   Composite дозволяє створювати деревоподібні структури об'єктів. Composite реалізовано в класі `Section` (`src/nodes/Section.ts`). Клас `Section` реалізує інтерфейс `DocNode` і містить масив дочірніх
-   елементів `DocNode[]`. Це дозволяє будувати документ як дерево довільної глибини. `Section` може містити `Paragraph`, `List` або інші `Section`. Метод `render()` рекурсивно викликає `render()` на кожному дочірньому елементі та об'єднує результати.
+5. Приклад виводу
+   [Log] Rendered Paragraph (44 chars)
+   [Log] Rendered Paragraph (53 chars)
+   [Log] Rendered List (3 items)
+   [Log] Rendered Section ("Composite", level 2)
+   [Log] Rendered Paragraph (34 chars)
+   [Log] Rendered List (2 items)
+   [Log] Rendered Section ("Bridge", level 2)
+   [Log] Rendered Section ("Основні патерни", level 2)
+   [Log] Rendered Section ("Структурні патерни", level 1)
+   [Summary] Rendered 4 sections, 3 paragraphs, 2 lists
+   [Performance] Total render time: 3ms
 
-Bridge реалізовано через інтерфейс `DocRenderer` (`src/interfaces/DocRenderer.ts`). Кожен елемент документа отримує об'єкт рендерера через конструктор і делегує йому всі рішення про форматування. Структура документа та спосіб його виводу змінюються незалежно одне від одного. Можна додати новий формат, не змінюючи жодного вузла документа, або додати новий тип вузла, не чіпаючи рендерери.
+6. Як реалізовано патерн Observer
+   `RenderEventPublisher` є статичним класом, який зберігає список підписників і розсилає
+   їм події. Кожен елемент документа (`Paragraph`, `List`, `Section`) після завершення
+   свого методу `render()` викликає `RenderEventPublisher.notify(context)`, передаючи
+   об'єкт `RenderContext` з деталями події (тип елемента, вміст, рівень заголовка,
+   кількість пунктів у списку та час рендерингу). Кожен підписник реалізує інтерфейс `RenderEventSubscriber` з методом `update(context)`.
+
+7. Підключення підписників у main.ts
+   const logger = new RenderLoggerSubscriber();
+   const summary = new SummaryCollector();
+   const perf = new PerformanceSubscriber();
+
+RenderEventPublisher.subscribe(logger);
+RenderEventPublisher.subscribe(summary);
+RenderEventPublisher.subscribe(perf);
+
+8. Як додати нового підписника
+   # Реалізаія інтерфейсу `RenderEventSubscriber`:
+
+import { RenderEventSubscriber } from "../interfaces/RenderEventSubscriber";
+import { RenderContext } from "../interfaces/RenderContext";
+
+export class MyCustomSubscriber implements RenderEventSubscriber {
+update(context: RenderContext): void {
+if (context.type === "List") {
+console.log(`[Custom] List with ${context.items?.length} items detected`);
+}
+}
+}
+
+# Підключення інтерфейсу в main.ts:
+
+const custom = new MyCustomSubscriber();
+RenderEventPublisher.subscribe(custom);
